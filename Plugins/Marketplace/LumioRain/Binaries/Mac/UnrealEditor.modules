@@ -1,0 +1,8 @@
+{
+	"BuildId": "55116800",
+	"Modules": 
+	{
+		"LumioRain": "libUnrealEditor-LumioRain.dylib",
+		"LumioRainShaders": "libUnrealEditor-LumioRainShaders.dylib"
+	}
+}

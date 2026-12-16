@@ -1,0 +1,38 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "1.0",
+	"FriendlyName": "LumioLab Rain (Free Sample)",
+	"Description": "Rain made from code: streaks around the camera that stop under cover, splashes, a rain sound loop, and surfaces that soak, shine and grow puddles with ripples. One actor, one call: SetRain.",
+	"Category": "Rendering",
+	"CreatedBy": "LumioLab",
+	"CreatedByURL": "https://lumiolab.itch.io",
+	"DocsURL": "",
+	"MarketplaceURL": "",
+	"SupportURL": "",
+	"EngineVersion": "5.8.0",
+	"CanContainContent": true,
+	"Installed": true,
+	"Modules": [
+		{
+			"Name": "LumioRainShaders",
+			"Type": "Runtime",
+			"LoadingPhase": "PostConfigInit",
+			"PlatformAllowList": [
+				"Win64",
+				"Mac",
+				"Linux"
+			]
+		},
+		{
+			"Name": "LumioRain",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"PlatformAllowList": [
+				"Win64",
+				"Mac",
+				"Linux"
+			]
+		}
+	]
+}

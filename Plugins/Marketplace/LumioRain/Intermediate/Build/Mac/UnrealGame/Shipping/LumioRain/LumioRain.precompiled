@@ -1,0 +1,24 @@
+{
+	"OutputFiles": [
+		"../../../arm64/UnrealGame/Shipping/LumioRain/Module.LumioRain.cpp.o",
+		"../../../arm64/UnrealGame/Shipping/LumioRain/Module.LumioRain.cpp.o",
+		"../../../x64/UnrealGame/Shipping/LumioRain/Module.LumioRain.cpp.o",
+		"../../../x64/UnrealGame/Shipping/LumioRain/Module.LumioRain.cpp.o",
+		"../../../arm64/UnrealGame/Shipping/LumioRain/LumioRainDemo.cpp.o",
+		"../../../arm64/UnrealGame/Shipping/LumioRain/LumioRain.cpp.o",
+		"../../../arm64/UnrealGame/Shipping/LumioRain/LumioRainSurfaces.cpp.o",
+		"../../../arm64/UnrealGame/Shipping/LumioRain/LumioRainModule.cpp.o",
+		"../../../arm64/UnrealGame/Shipping/LumioRain/LumioRainDemo.cpp.o",
+		"../../../arm64/UnrealGame/Shipping/LumioRain/LumioRain.cpp.o",
+		"../../../arm64/UnrealGame/Shipping/LumioRain/LumioRainSurfaces.cpp.o",
+		"../../../arm64/UnrealGame/Shipping/LumioRain/LumioRainModule.cpp.o",
+		"../../../x64/UnrealGame/Shipping/LumioRain/LumioRainDemo.cpp.o",
+		"../../../x64/UnrealGame/Shipping/LumioRain/LumioRain.cpp.o",
+		"../../../x64/UnrealGame/Shipping/LumioRain/LumioRainSurfaces.cpp.o",
+		"../../../x64/UnrealGame/Shipping/LumioRain/LumioRainModule.cpp.o",
+		"../../../x64/UnrealGame/Shipping/LumioRain/LumioRainDemo.cpp.o",
+		"../../../x64/UnrealGame/Shipping/LumioRain/LumioRain.cpp.o",
+		"../../../x64/UnrealGame/Shipping/LumioRain/LumioRainSurfaces.cpp.o",
+		"../../../x64/UnrealGame/Shipping/LumioRain/LumioRainModule.cpp.o"
+	]
+}

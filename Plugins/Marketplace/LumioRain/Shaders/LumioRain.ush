@@ -1,0 +1,135 @@
+// Copyright 2026 LumioLab. All Rights Reserved.
+
+// LumioLab Rain - shader functions used by the plugin's Custom material nodes.
+// World is Z up, units are centimetres. Global values come from MPC_LumioRain.
+#pragma once
+
+float LR_H12(float2 p) { float3 p3 = frac(float3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return frac((p3.x + p3.y) * p3.z); }
+float LR_Noise(float2 p)
+{
+	float2 i = floor(p); float2 f = frac(p); float2 u = f * f * (3.0 - 2.0 * f);
+	return lerp(lerp(LR_H12(i), LR_H12(i + float2(1, 0)), u.x), lerp(LR_H12(i + float2(0, 1)), LR_H12(i + float2(1, 1)), u.x), u.y);
+}
+
+// ------------------------------------------------------------------ surface
+// Ripple rings in puddles. p in metres.
+float LR_Ripples(float2 p, float t, float rain)
+{
+	float r = 0;
+	for (int k = 0; k < 2; k++)
+	{
+		float2 q = p * (5.0 + k * 2.3) + k * 17.0;
+		float2 cell = floor(q); float2 f = frac(q) - 0.5;
+		float rnd = LR_H12(cell);
+		float2 c = float2(LR_H12(cell + 3.1), LR_H12(cell + 7.7)) - 0.5;
+		float life = frac(t * (0.9 + rnd * 0.6) + rnd);
+		float d = length(f - c * 0.6);
+		r += smoothstep(0.035, 0.0, abs(d - life * 0.4)) * (1.0 - life) * 0.6 * step(rnd, rain * 0.75);
+	}
+	return r;
+}
+
+// Wet surface model (after Lagarde): porous surfaces darken more, roughness drops toward water.
+// albedo in, roughness / world normal / specular out. Position in cm, normal in world space.
+float3 LR_SurfacePixel(float3 alb, float3 posWS, float3 nWS, float t, float wet0, float rain,
+	float rough0, float porosity, float puddles, out float rough, out float3 nOut, out float spec)
+{
+	float3 p = posWS * 0.01;
+	float3 n = normalize(nWS);
+	float up = n.z;
+
+	// faces turned to the sky soak first; walls stay a little drier
+	float wet = wet0 * clamp(up * 0.6 + 0.6, 0.35, 1.0);
+	alb *= lerp(1.0, 1.0 - porosity * 0.55, wet);
+	rough = lerp(rough0, 0.28, wet);
+
+	float pud = 0;
+	if (puddles > 0)
+	{
+		float nz = LR_Noise(p.xy * 0.35) * 0.7 + LR_Noise(p.xy * 1.1) * 0.3;
+		pud = smoothstep(0.64, 0.68, nz + (wet0 - 0.75) * 0.3) * step(0.92, up) * puddles * smoothstep(0.55, 0.9, wet0);
+		alb = lerp(alb, alb * 0.45 + float3(0.02, 0.025, 0.03), pud);
+		rough = lerp(rough, 0.03, pud);
+	}
+
+	// ripple rings are a few mm wide: fade them out once a pixel covers more than that,
+	// otherwise far puddles turn into sparkling noise
+	float footprint = length(fwidth(p.xy));
+	float rippleFade = 1.0 - smoothstep(0.012, 0.035, footprint);
+	if (pud > 0 && rain > 0.01 && rippleFade > 0)
+	{
+		float r = LR_Ripples(p.xy, t, rain);
+		float rx = LR_Ripples(p.xy + float2(0.02, 0), t, rain) - r;
+		float ry = LR_Ripples(p.xy + float2(0, 0.02), t, rain) - r;
+		float3 bump = normalize(float3(-rx * 2.5, -ry * 2.5, 1.0));
+		n = normalize(lerp(n, bump, pud * rippleFade));
+	}
+	nOut = n;
+	spec = lerp(0.4, 0.6, max(wet, pud));
+	return alb;
+}
+
+// ------------------------------------------------------------------ rain
+// Occlusion: top-down depth capture. occ = (centre x, centre y, capture height, width). Returns the highest surface z.
+float LR_OccluderZ(float2 xy, Texture2D tex, SamplerState s, float4 occ)
+{
+	if (occ.z < -1e6) return -1e7;
+	float2 uv = float2((xy.y - occ.y) / occ.w + 0.5, -(xy.x - occ.x) / occ.w + 0.5);
+	if (any(uv < 0.0) || any(uv > 1.0)) return -1e7;
+	float depth = tex.SampleLevel(s, uv, 0).r;
+	if (depth > 5e5) return -1e7;
+	return occ.z - depth;
+}
+
+// Rain streak vertex. seed = (UV1, UV2.x) in 0..1, uv = quad corner, rnd = (UV2.y, hash). tilt.xy = sideways drift in cm/s.
+float3 LR_RainVertex(float3 seed, float2 uv, float2 rnd, float3 cam, float t, float rain, float4 tilt, Texture2D occTex, SamplerState occS, float4 occ)
+{
+	const float3 Box = float3(4400, 4400, 2600);
+	float v = lerp(1700, 2100, rnd.x);
+	float3 vel = float3(tilt.xy * (v / 1900.0), -v);
+	float3 p = seed * Box + vel * t;
+	float3 world = cam + (frac((p - cam) / Box) - 0.5) * Box;
+	float visible = step(rnd.y, rain);
+	visible *= step(LR_OccluderZ(world.xy, occTex, occS, occ), world.z);
+	float3 axis = normalize(vel);
+	float3 toCam = normalize(cam - world);
+	float3 side = normalize(cross(axis, toCam) + 1e-5);
+	float len = length(vel) * 0.04 * lerp(0.8, 1.2, rnd.x) * visible;
+	float width = 2.2 * visible;
+	float2 c = uv - 0.5;
+	return world + side * c.x * width - axis * c.y * len;
+}
+
+// Rain streak look: soft edges, a brighter core (light refracted through the drop), per-drop variation.
+float3 LR_RainPixel(float2 uv, float rnd, float dist, float bright, out float alpha)
+{
+	float x = abs(uv.x - 0.5) * 2.0;
+	float edge = 1.0 - x;
+	float core = smoothstep(0.5, 0.0, x);
+	float len = smoothstep(0.0, 0.3, uv.y) * smoothstep(1.0, 0.6, uv.y);
+	float fade = 1.0 - smoothstep(1400.0, 2100.0, dist);
+	alpha = saturate(0.35 * edge * len * (0.6 + 0.4 * rnd) * fade);
+	return float3(0.75, 0.8, 0.88) * bright * (0.85 + 0.35 * core) * (0.8 + 0.4 * rnd);
+}
+
+// Splash ring lying on whatever the rain hits. life (0..1) is recomputed in the pixel shader.
+float LR_SplashLife(float2 rnd, float t, out float cycle)
+{
+	float period = lerp(0.3, 0.55, rnd.x);
+	float ph = t / period + rnd.y * 7.0;
+	cycle = floor(ph);
+	return frac(ph);
+}
+
+float3 LR_SplashVertex(float3 seed, float2 uv, float2 rnd, float3 cam, float t, float rain, Texture2D occTex, SamplerState occS, float4 occ)
+{
+	float cycle;
+	float life = LR_SplashLife(rnd, t, cycle);
+	float2 h = float2(LR_H12(seed.xy * 97.0 + cycle * 1.37), LR_H12(seed.yz * 53.0 + cycle * 2.11));
+	float2 xy = cam.xy + (h - 0.5) * 3200.0;
+	float z = LR_OccluderZ(xy, occTex, occS, occ);
+	float visible = step(rnd.x, rain * 0.22) * step(-1e6, z);
+	float size = lerp(10.0, 18.0, rnd.y) * lerp(0.5, 1.4, life) * visible;
+	float2 c = uv - 0.5;
+	return float3(xy + c * size, z + 2.0);
+}
