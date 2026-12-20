@@ -30,3 +30,7 @@
 *.VC.opendb
 .DS_Store
 Thumbs.db
+
+# Кэши и отладочные символы плагинов
+/Plugins/**/Intermediate/
+/Plugins/**/Binaries/**/*.pdb
